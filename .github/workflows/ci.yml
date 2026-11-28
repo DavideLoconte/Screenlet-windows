@@ -18,9 +18,9 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-dotnet@v5
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: "10.0.x"
 
@@ -47,7 +47,7 @@ jobs:
           iscc="$( (find "/c/Program Files (x86)" "/c/Program Files" -maxdepth 2 -name ISCC.exe 2>/dev/null || true) | head -1)"
           "$iscc" //Q "//DVersion=$version" installer/screenlet.iss
 
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         with:
           name: Screenlet-windows
           path: dist/Screenlet-*-setup.exe
