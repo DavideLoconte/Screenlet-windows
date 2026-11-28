@@ -20,7 +20,7 @@
     <EnableMsixTooling>true</EnableMsixTooling>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Microsoft.WindowsAppSDK" Version="1.8.*" />
+    <PackageReference Include="Microsoft.WindowsAppSDK" Version="1.8.260921001" />
     <Content Include="Assets\icon.png" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Assets\screenlet.ico" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

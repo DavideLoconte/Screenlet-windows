@@ -9,29 +9,48 @@ on:
   pull_request:
 
 permissions:
-  contents: write  # the release, on a tag
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
 
 jobs:
   build:
     runs-on: windows-2022
+    timeout-minutes: 45
+    env:
+      TOOLCHAIN: 1.100.1-x86_64-pc-windows-gnu
+      INNOSETUP: 6.7.1
     defaults:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-dotnet@v6
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: "10.0.x"
 
       - name: Build environment
         run: |
-          rustup toolchain install stable-x86_64-pc-windows-gnu --profile minimal --no-self-update
-          choco install innosetup --no-progress -y
+          rustup toolchain install "$TOOLCHAIN" --profile minimal --no-self-update
+          choco install innosetup --version="$INNOSETUP" --allow-downgrade --no-progress -y
           echo "C:/mingw64/bin" >> "$GITHUB_PATH"
 
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: github.ref_type != 'tag'
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: windows-${{ env.TOOLCHAIN }}-${{ hashFiles('Cargo.lock') }}
+
       - name: Test
-        run: cargo +stable-x86_64-pc-windows-gnu test --locked --target x86_64-pc-windows-gnu
+        run: cargo "+$TOOLCHAIN" test --locked --target x86_64-pc-windows-gnu
 
       - name: The tag is the version
         if: github.ref_type == 'tag'
@@ -40,20 +59,36 @@ jobs:
       - name: Build
         run: |
           version="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1 | tr -d '\r')"
-          cargo +stable-x86_64-pc-windows-gnu build --release --locked --target x86_64-pc-windows-gnu
+          cargo "+$TOOLCHAIN" build --release --locked --target x86_64-pc-windows-gnu
           mkdir -p dist
           cp target/x86_64-pc-windows-gnu/release/screenlet.exe dist/
           dotnet publish ui/Screenlet.csproj -c Release -o dist/window
           iscc="$( (find "/c/Program Files (x86)" "/c/Program Files" -maxdepth 2 -name ISCC.exe 2>/dev/null || true) | head -1)"
+          [ -n "$iscc" ] || { echo "ISCC.exe not found"; exit 1; }
           "$iscc" //Q "//DVersion=$version" installer/screenlet.iss
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: Screenlet-windows
           path: dist/Screenlet-*-setup.exe
 
+  release:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: Screenlet-windows
+          path: dist
+
       - name: Release
-        if: github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" --prerelease --title "Screenlet for Windows $GITHUB_REF_NAME" --generate-notes dist/Screenlet-*-setup.exe
+          GH_REPO: ${{ github.repository }}
+        run: |
+          (cd dist && sha256sum -- Screenlet-*-setup.exe > SHA256SUMS)
+          gh release create "$GITHUB_REF_NAME" --prerelease --verify-tag --title "Screenlet for Windows $GITHUB_REF_NAME" --generate-notes dist/Screenlet-*-setup.exe dist/SHA256SUMS

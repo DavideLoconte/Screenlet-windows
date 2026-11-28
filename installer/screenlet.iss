@@ -36,6 +36,8 @@ Filename: "{app}\screenlet.exe"; Parameters: "--install-driver"; Flags: runhidde
 ; The cable: Microsoft's WinUSB for the tablet as an accessory.
 Filename: "{app}\screenlet.exe"; Parameters: "--install-cable"; Flags: runhidden
 ; To hear the tablets' announcements (mDNS) and their packets on any network.
+; Deleted first, or every update would add the rule again.
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""Screenlet"""; Flags: runhidden
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""Screenlet"" dir=in action=allow program=""{app}\screenlet.exe"" enable=yes"; Flags: runhidden
 Filename: "{app}\screenlet.exe"; Description: "Open Screenlet"; Flags: postinstall nowait skipifsilent runasoriginaluser
 
